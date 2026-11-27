@@ -44,6 +44,22 @@ los necesita.
 Ejecutables ya permitidos que el sistema usa: `git.exe` 2.55, `python.exe`
 de cada venv, `claude` CLI 2.1.309, `powershell.exe`.
 
+## Bitácora del grafo (añadido 2026-11-27)
+
+Hallazgo en un PC sin `C:\Source`: Python (global y de venvs) y `Get-FileHash` reciben *Acceso denegado*
+al leer cualquier `.py` del clon de este repo, incluidos `tools\analizar_dependencias.py` y
+`tools\generar_grafo.py`, mientras un `.py` de otro proyecto de la misma persona se lee sin problema.
+Por eso los SHA-256 de abajo quedan **pendientes**: calcúlalos con `Get-FileHash` en un equipo donde se
+pueda leer, antes de enviar la solicitud.
+
+| # | Archivo (relativo a `equipo-agentes\`) | Tipo | Qué hace | Cuándo corre | Red / escribe | SHA-256 |
+|---|---|---|---|---|---|---|
+| 10 | `plugins\equipo\hooks\registrar_bitacora.py` | Python (hook) | Tras cada edición de Claude, anota en la bitácora del proyecto el archivo y los nombres de funciones tocadas. Solo actúa si existe `.claude\grafo\`. Siempre sale con código 0. | Automático (hook PostToolUse), cuando se active `hooks.pendiente.json`. | No / `.claude\grafo\bitacora.md` y `actividad.json` del proyecto | pendiente |
+| 11 | `plugins\equipo\scripts\grafo_lib.py` | Python (biblioteca) | Funciones compartidas: bitácora, detección de funciones con `ast`, revisión de secretos, ayudas de git. | Importada por 10 y 12. | No / nada por sí sola | pendiente |
+| 12 | `plugins\equipo\scripts\grafo_cli.py` | Python (CLI) | `iniciar`, `nota`, `preparar`, `publicar`. Solo `publicar --confirmar` usa la red: `git fetch` y `git push` de **una rama nueva** al repo central; nunca fusiona. | Al invocar `/iniciar-grafo`, `/bitacora`, `/publicar-grafo`. | Solo con `publicar --confirmar` / `.claude\grafo\` del proyecto y una rama en el repo central | pendiente |
+| 13 | `tests\test_grafo_bitacora.py` | Python (pruebas) | Pruebas con proyectos y un remoto simulados en carpetas temporales. | A mano. | No / solo carpetas temporales | pendiente |
+| 14 | `..\tools\generar_grafo.py` (de Juan) | Python | Genera `grafo.html` autocontenido desde `projects\*.md` y `deps\*.json`. | A mano. | No / `grafo.html` | pendiente |
+
 ## Después de autorizar
 
 1. Renombrar `C:\Source\equipo-agentes\plugins\equipo\hooks\hooks.pendiente.json` → `hooks.json`.

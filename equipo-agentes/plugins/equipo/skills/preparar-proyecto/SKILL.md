@@ -40,6 +40,10 @@ Plantillas en la carpeta `templates/` de esta skill. Proyecto: `$ARGUMENTS`
 9. **Commit inicial** (`chore: incorporar proyecto al sistema de trabajo`).
 10. **Grafo.** Actualiza el nodo del proyecto (git, AGENTS.md, notas) vía
     `project-scout` o editándolo si el cambio es menor.
+11. **Bitácora del grafo.** Invoca la skill `iniciar-grafo` sobre el proyecto: crea
+    `.claude/grafo/` (queda fuera de git, así que no altera el commit inicial) y agrega al
+    `CLAUDE.md` las líneas de `iniciar-grafo/CLAUDE.snippet.md`, salvo que un `CLAUDE.md`
+    superior ya las tenga. Hazlo después del paso 9.
 
 Cierra con la tabla de lo hecho y la lista de deuda encontrada (posibles
 primeras tareas para `/desarrollar`).

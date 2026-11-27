@@ -23,6 +23,16 @@
             "timeout": 60
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py -I \"${CLAUDE_PLUGIN_ROOT}/hooks/registrar_bitacora.py\"",
+            "timeout": 10
+          }
+        ]
       }
     ]
   }
