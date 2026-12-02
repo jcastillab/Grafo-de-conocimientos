@@ -1,4 +1,82 @@
-# Grafo de conocimientos
+# Grafo de conocimientos y RAG local
+
+Indexa **todos los repositorios** de una carpeta base (cada subcarpeta directa es
+un repositorio) y ofrece, con un solo comando:
+
+- **Recuperación (RAG) con citas**: búsqueda BM25 sobre código (funciones/clases
+  Python y TS/JS), documentación Markdown, esquemas de BD (SQLite, SQL, modelos
+  SQLAlchemy, migraciones Alembic) y configuración.
+- **Detección de problemas**: funciones redefinidas o duplicadas, funciones con
+  el mismo nombre y distinta implementación, carpetas que son copia de otras,
+  bases de datos y tablas duplicadas o con esquemas distintos, archivos pesados
+  y zips redundantes, archivos con errores de sintaxis.
+- **Visualización** `grafo.html` con relaciones solo por evidencia verificable.
+
+Solo biblioteca estándar de Python 3.9+ (con SQLite FTS5, incluido en python.org).
+
+## Inicio rápido
+
+```powershell
+.\setup.ps1                      # comprueba Python e indexa la carpeta que contiene este repo
+.\grafo.cmd actualizar           # un comando para refrescar todo (incremental)
+.\grafo.cmd buscar "tabla de conteo por bloque"
+.\grafo.cmd verificar            # duplicados y errores (detalle en .grafo/reporte.md)
+```
+
+En Linux/macOS usa `./grafo.sh` o `python3 tools/grafo.py`. Todo lo generado
+vive en `.grafo/` (ignorado por Git y regenerable).
+
+| Comando | Para qué |
+|---|---|
+| `grafo actualizar [--forzar] [--repo R] [--base RUTA] [--si-obsoleto MIN]` | Reescanea, detecta repos nuevos/eliminados, reindexa solo lo cambiado, regenera reporte y HTML |
+| `grafo buscar "texto" [-k N] [--repo R] [--tipo codigo\|doc\|bd]` | Fragmentos relevantes con `repo/ruta:línea` |
+| `grafo contexto "texto"` | Paquete de contexto listo para un prompt |
+| `grafo simbolo nombre` / `grafo esquema [tabla]` | Dónde se define una función; tablas y columnas |
+| `grafo verificar [--severidad error] [--json] [--fallar-si-error]` | Problemas detectados |
+| `grafo agregar <url-git>` | Clona un repo en la base y lo indexa |
+| `grafo vigilar --cada 300` | Actualiza en bucle |
+| `grafo estado` / `grafo repos` | Estado del índice y repos indexados |
+
+## Añadir más repositorios
+
+No hay lista que mantener: copia o clona el repo como subcarpeta de la carpeta
+base y ejecuta `grafo actualizar` (o `grafo agregar <url>`). `grafo estado` avisa
+de repos nuevos sin indexar y el hook de sesión (abajo) los refresca solo.
+Ajustes en `grafo.config.json`: `base`, `excluir_repos`, `ignorar_dirs`,
+`min_lineas_duplicado`, `funciones_ignoradas`, `min_minutos_actualizacion`.
+
+## Llevarlo a otro PC
+
+1. Copia o clona este repositorio junto a los demás repos (misma carpeta base) o
+   en cualquier sitio y usa `--base`.
+2. `.\setup.ps1 -Base "<carpeta-base>"`. Interruptores opcionales:
+   `-Plugin` (registra el plugin de Claude Code), `-Path` (añade `grafo` al
+   PATH de usuario), `-Programar` (tarea horaria `GrafoActualizar`).
+3. Para Claude Code, abre la sesión en este repositorio (el hook de
+   `.claude/settings.json` ya está) o instala el plugin con `-Plugin`.
+
+El índice no se copia: se reconstruye en el equipo nuevo (la primera vez tarda
+según el tamaño de los repos; las siguientes son incrementales).
+
+## Integración con agentes
+
+- **Hook `SessionStart`** (`.claude/settings.json` y plugin): informa que el RAG
+  está disponible y lanza `actualizar` en segundo plano si el índice tiene más de
+  `min_minutos_actualizacion` minutos. Nunca bloquea ni rompe la sesión. Para
+  desactivarlo, elimina la entrada `hooks` de `.claude/settings.json`.
+- **Agentes** `rag-explorador` y `auditor-duplicados`; **skills** `consultar-grafo`,
+  `agregar-repositorio`, `auditar-duplicados`, `actualizar-grafo`, `ver-grafo`
+  (en `equipo-agentes/plugins/equipo/`).
+- Otras herramientas: basta con indicar que lean `AGENTS.md` y usen los comandos
+  `grafo buscar` / `grafo contexto`.
+
+Límites conocidos: la búsqueda es léxica (BM25), no semántica; las BD se
+inspeccionan en modo solo lectura (`immutable`), y los archivos pesados duplicados
+se comparan por tamaño + muestreo de contenido (se indica en el reporte).
+
+---
+
+# Generador de visualización mínima (`tools/generar_grafo.py`)
 
 Genera desde cero una visualización HTML de las subcarpetas de primer nivel de
 una carpeta base. Cada subcarpeta se trata como un proyecto; no se inspecciona ni
