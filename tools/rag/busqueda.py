@@ -3,13 +3,13 @@
 import re
 import sqlite3
 
-from tools.rag.indice import partir_identificadores
+from tools.rag.indice import es_ruta_test, partir_identificadores
 
 VACIAS = {
     "el", "la", "los", "las", "un", "una", "de", "del", "en", "y", "o", "que", "se", "es", "por", "con",
     "para", "como", "donde", "cual", "cuales", "hay", "esta", "este", "the", "a", "of", "to", "and", "in",
 }
-PESOS = {"titulo": 6.0, "ident": 3.0, "texto": 1.0, "ruta": 1.5}  # orden de columnas del FTS
+PESOS = {"titulo": 10.0, "ident": 1.0, "texto": 0.5, "ruta": 4.0}  # orden de columnas del FTS (afinado con `grafo evaluar`)
 
 
 def _terminos(consulta):
@@ -20,9 +20,64 @@ def _terminos(consulta):
     return palabras[:16]
 
 
+def _variantes(t):
+    """Singular/plural y sufijos habituales del español."""
+    v = {t}
+    if t.endswith("ciones"):
+        v.add(t[:-6] + "cion")
+    elif t.endswith("es") and len(t) > 4:
+        v.add(t[:-2])
+    if t.endswith("s") and len(t) > 3:
+        v.add(t[:-1])
+    if t.endswith("cion") and len(t) > 6:
+        v.add(t[:-4])
+    return v
+
+
+def _sinonimos():
+    try:
+        from tools.rag import config
+        grupos = config.cargar()["sinonimos"]
+    except Exception:  # noqa: BLE001
+        grupos = []
+    indice = {}
+    for g in grupos:
+        for t in g:
+            if " " not in t:
+                indice.setdefault(t.lower(), set()).update(x for x in g if " " not in x)
+    return indice
+
+
+def _grupos(terminos):
+    sin = _sinonimos()
+    grupos = []
+    for t in terminos:
+        alt = set()
+        for v in _variantes(t):
+            alt.add(v)
+            alt |= sin.get(v, set())
+        grupos.append(sorted(alt))
+    return grupos
+
+
 def _consulta_fts(terminos, modo):
-    partes = [f'"{t}"*' if len(t) >= 3 else f'"{t}"' for t in terminos]
+    partes = []
+    for alt in _grupos(terminos):
+        formas = [f'"{a}"*' if len(a) >= 3 else f'"{a}"' for a in alt]
+        partes.append("(" + " OR ".join(formas) + ")")
     return (" AND " if modo == "and" else " OR ").join(partes)
+
+
+PENALIZAR = re.compile(r"(^|/)(legacy|historico|anterior|backup|old|deprecated)[^/]*/|interfaz_anterior|frontend_anterior|entrega_", re.I)
+
+
+def _factor(ruta):
+    f = 1.0
+    if es_ruta_test(ruta):
+        f *= 0.6
+    if PENALIZAR.search(ruta):
+        f *= 0.75
+    return f
 
 
 INTENCION_BD = re.compile(r"(tablas?|columnas?|esquema|schema|base de datos|bd|sqlite|table|database)", re.I)
@@ -52,19 +107,21 @@ def _buscar(con, consulta, k, repo, tipo):
     sql = ("select c.*, bm25(fts, ?, ?, ?, ?) as puntaje from fts join chunks c on c.id = fts.rowid "
            f"where fts match ?{filtros} order by puntaje limit ?")
     pesos = (PESOS["titulo"], PESOS["ident"], PESOS["texto"], PESOS["ruta"])
-    filas = []
-    # Primero exige todos los términos; si hay pocos resultados, relaja a OR.
+    # Fusión de rangos (RRF): lo que cumple TODOS los términos (AND) sube, pero lo que
+    # solo cumple algunos (OR) sigue pudiendo aparecer si es muy específico.
+    rrf, por_id = {}, {}
     for modo in ("and", "or"):
-        if len(filas) >= k and modo == "or":
-            break
         try:
             nuevas = con.execute(sql, (*pesos, _consulta_fts(terminos, modo), *params, k * 6)).fetchall()
         except sqlite3.OperationalError:
             continue
-        vistos = {f["id"] for f in filas}
-        filas += [f for f in nuevas if f["id"] not in vistos]
-        if modo == "and" and len(terminos) == 1:
+        nuevas = sorted(nuevas, key=lambda f: f["puntaje"] * _factor(f["ruta"]))
+        for rango, f in enumerate(nuevas):
+            por_id[f["id"]] = f
+            rrf[f["id"]] = rrf.get(f["id"], 0.0) + 1.0 / (30 + rango)
+        if len(terminos) == 1:
             break
+    filas = [por_id[i] for i in sorted(rrf, key=lambda i: -rrf[i])]
     # Deduplicar por contenido idéntico (copias entre repos o corridas) y citar dónde más aparece.
     grupos, orden = {}, []
     for f in filas:

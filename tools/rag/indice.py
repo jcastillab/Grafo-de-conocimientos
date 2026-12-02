@@ -443,10 +443,12 @@ def procesar_archivo(con, cfg, aid, repo, ruta_rel, ruta_abs, tipo, ext, tam):
                 simbolos, tablas, doc_modulo = analizar_python(texto)
             except (SyntaxError, ValueError, RecursionError) as e:
                 return None, f"sintaxis: {e}"
-            if doc_modulo:
-                _chunk(con, aid, repo, ruta_rel, 1, "modulo", f"módulo {ruta_rel}", doc_modulo)
+            doc_mod = doc_modulo
         else:
-            simbolos, tablas = analizar_ts(texto), []
+            simbolos, tablas, doc_mod = analizar_ts(texto), [], ""
+        nombres = ", ".join(s["calificado"] for s in simbolos[:60])
+        _chunk(con, aid, repo, ruta_rel, 1, "modulo", f"módulo {ruta_rel}",
+               (doc_mod + chr(10) if doc_mod else "") + (f"define: {nombres}" if nombres else ""))
         for s in simbolos:
             con.execute(
                 "insert into simbolos(archivo_id,repo,ruta,tipo,nombre,calificado,linea,n_lineas,firma,hash,directo,deco) values(?,?,?,?,?,?,?,?,?,?,?,?)",

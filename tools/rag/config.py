@@ -6,7 +6,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
 DATOS = Path(os.environ.get("GRAFO_DATOS") or RAIZ / ".grafo")
-VERSION_INDICE = "3"
+VERSION_INDICE = "4"
 
 DEFECTO = {
     # Carpeta que contiene los repositorios. Relativa a este repositorio.
@@ -27,6 +27,32 @@ DEFECTO = {
         "parse_args", "ngOnInit", "ngOnDestroy", "constructor", "render", "app",
     ],
     "min_minutos_actualizacion": 60,
+    # Grupos de términos equivalentes para ampliar la consulta (es/en y abreviaturas de código).
+    "sinonimos": [
+        ["configuracion", "config", "settings", "ajustes", "parametros"],
+        ["autenticacion", "auth", "login", "sesion", "session", "token"],
+        ["usuario", "usuarios", "user", "users"],
+        ["base de datos", "bd", "db", "database", "sqlite", "esquema", "schema"],
+        ["prueba", "pruebas", "test", "tests", "pytest"],
+        ["endpoint", "ruta api", "router", "route", "api"],
+        ["modelo", "model", "modelos"],
+        ["instalar", "install", "instalacion", "setup"],
+        ["entrenar", "entrenamiento", "train", "training"],
+        ["comparar", "comparacion", "compare"],
+        ["error", "excepcion", "exception", "fallo"],
+        ["documentacion", "docs", "manual", "guia", "readme"],
+        ["pronostico", "forecast", "prediccion", "prediction"],
+        ["conteo", "contar", "count"],
+        ["descargar", "download", "exportar", "export"],
+        ["importar", "import", "cargar", "load"],
+        ["seguridad", "security", "seguro"],
+        ["limite", "limitador", "limit", "rate", "cuota"],
+        ["intento", "fallo", "attempt", "failure"],
+        ["excel", "xlsx", "hoja"],
+        ["borrar", "eliminar", "delete", "remove"],
+        ["crear", "alta", "create", "nuevo"],
+        ["mapa", "map", "plano"],
+    ],
 }
 
 

@@ -30,7 +30,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 
-from tools.rag import analisis, busqueda, config, indice, vista  # noqa: E402
+from tools.rag import analisis, busqueda, config, evaluar, indice, vista  # noqa: E402
 
 for flujo in (sys.stdout, sys.stderr):
     try:
@@ -151,6 +151,17 @@ def cmd_esquema(args):
         for f in filas:
             print(f"{f['tabla']:<40} {f['n']:>4} definiciones, {f['variantes']} variante(s)  [{f['repos']}]")
     return 0
+
+
+def cmd_evaluar(args):
+    ruta = Path(args.casos) if args.casos else config.DATOS / "casos.json"
+    if not ruta.is_file():
+        sys.exit(f"No existe {ruta}. Formato: [{{\"consulta\": \"...\", \"esperado\": [\"subcadena de ruta\"]}}]")
+    r = evaluar.evaluar(_con_indice(), evaluar.cargar(ruta), k=args.k)
+    for consulta, pos, top in r["detalle"]:
+        print(f"{'OK ' if pos else 'FALLA'} {('#%d' % pos) if pos else '  '}  {consulta}" + ("" if pos else f"   -> {top}"))
+    print(f"casos={r['casos']} acierto@{args.k}={r[f'acierto@{args.k}']} mrr={r['mrr']}")
+    return 0 if r[f"acierto@{args.k}"] >= args.minimo else 1
 
 
 def cmd_repos(args):
@@ -296,6 +307,12 @@ def main():
     e.add_argument("tabla", nargs="?")
     e.add_argument("--json", action="store_true")
     e.set_defaults(fn=cmd_esquema)
+
+    ev = sub.add_parser("evaluar", help="mide la calidad de recuperación con casos propios")
+    ev.add_argument("--casos", help="JSON de casos (predeterminado: .grafo/casos.json)")
+    ev.add_argument("-k", type=int, default=5)
+    ev.add_argument("--minimo", type=float, default=0.0, help="acierto@k mínimo; si no se alcanza, sale con 1")
+    ev.set_defaults(fn=cmd_evaluar)
 
     sub.add_parser("repos", help="repos indexados").set_defaults(fn=cmd_repos)
     sub.add_parser("estado", help="estado del índice").set_defaults(fn=cmd_estado)

@@ -7,6 +7,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
+def fuente(doc, *lineas):
+    q = chr(34) * 3
+    return chr(10).join([q + doc + q, "", ""] + list(lineas)) + chr(10)
+
+
 SCRIPT = Path(__file__).resolve().parents[1] / "tools" / "grafo.py"
 
 COPIA = '''
@@ -84,6 +89,38 @@ class RagTests(unittest.TestCase):
         (self.base / "alfa" / "util.py").unlink()
         self.grafo("actualizar", "--sin-html", "--silencioso")
         self.assertNotIn("alfa/util.py", self.grafo("buscar", "normalizar_nombre"))
+
+    def test_sinonimos_y_plurales_en_la_consulta(self):
+        (self.base / "beta" / "acceso.py").write_text(
+            fuente("Valida el login de cada usuario.", "def validar_login(usuario, clave):", "    return usuario and clave"),
+            encoding="utf-8")
+        self.grafo("actualizar", "--sin-html", "--silencioso")
+        self.assertIn("beta/acceso.py", self.grafo("buscar", "autenticación de usuarios"))
+
+    def test_tests_pesan_menos_que_el_codigo(self):
+        (self.base / "beta" / "tests").mkdir()
+        cuerpo = fuente("Calcula el recargo por mora.", "def calcular_recargo(x):", "    a = x", "    b = a", "    return b")
+        (self.base / "beta" / "tests" / "test_mora.py").write_text(cuerpo.replace("calcular_recargo", "calcular_recargo_t"), encoding="utf-8")
+        (self.base / "beta" / "mora.py").write_text(cuerpo, encoding="utf-8")
+        self.grafo("actualizar", "--sin-html", "--silencioso")
+        primero = self.grafo("buscar", "recargo por mora", "-k", "8")
+        self.assertIn("beta/tests/test_mora.py", primero)
+        self.assertLess(primero.index("beta/mora.py"), primero.index("beta/tests/test_mora.py"))
+
+    def test_evaluar_mide_aciertos_y_falla_bajo_el_minimo(self):
+        self.grafo("actualizar", "--sin-html", "--silencioso")
+        casos = self.datos / "casos.json"
+        casos.write_text(json.dumps([
+            {"consulta": "facturación recibos", "esperado": ["alfa/README.md"]},
+            {"consulta": "nada que ver xyz", "esperado": ["no/existe"]},
+        ]), encoding="utf-8")
+        self.assertIn("acierto@5=0.5", self.grafo("evaluar", "--casos", str(casos)))
+        self.grafo("evaluar", "--casos", str(casos), "--minimo", "0.9", esperado=1)
+
+    def test_hook_de_sesion_informa_y_no_falla(self):
+        self.grafo("actualizar", "--sin-html", "--silencioso")
+        salida = self.grafo("hook-sesion")
+        self.assertIn("[grafo] RAG disponible: 2 repos", salida)
 
     def test_genera_html_con_repos(self):
         self.grafo("actualizar", "--silencioso")

@@ -33,6 +33,7 @@ vive en `.grafo/` (ignorado por Git y regenerable).
 | `grafo contexto "texto"` | Paquete de contexto listo para un prompt |
 | `grafo simbolo nombre` / `grafo esquema [tabla]` | Dónde se define una función; tablas y columnas |
 | `grafo verificar [--severidad error] [--json] [--fallar-si-error]` | Problemas detectados |
+| `grafo evaluar [--casos f.json] [--minimo 0.8]` | Mide la calidad de recuperación (acierto@k, MRR) con tus propias preguntas |
 | `grafo agregar <url-git>` | Clona un repo en la base y lo indexa |
 | `grafo vigilar --cada 300` | Actualiza en bucle |
 | `grafo estado` / `grafo repos` | Estado del índice y repos indexados |
@@ -69,6 +70,15 @@ según el tamaño de los repos; las siguientes son incrementales).
   (en `equipo-agentes/plugins/equipo/`).
 - Otras herramientas: basta con indicar que lean `AGENTS.md` y usen los comandos
   `grafo buscar` / `grafo contexto`.
+
+### Calidad de la recuperación
+
+El ranking combina BM25 (título > ruta > texto), expansión de plurales y
+sinónimos es/en (`sinonimos` en `grafo.config.json`, ampliable), fusión de
+rangos entre «todos los términos» y «alguno», y penaliza tests y carpetas
+`legacy`/`historico`/`entrega_*`. Para afinarlo con tus repos, guarda preguntas
+en `.grafo/casos.json` (`[{"consulta": "...", "esperado": ["subcadena de ruta"]}]`)
+y ejecuta `grafo evaluar`; con `--minimo` sirve como control de regresión.
 
 Límites conocidos: la búsqueda es léxica (BM25), no semántica; las BD se
 inspeccionan en modo solo lectura (`immutable`), y los archivos pesados duplicados
