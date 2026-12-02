@@ -127,6 +127,10 @@ class RagTests(unittest.TestCase):
         html = (self.datos / "grafo.html").read_text(encoding="utf-8")
         self.assertIn("alfa", html)
         self.assertIn("beta", html)
+        panel = (self.datos / "panel.html").read_text(encoding="utf-8")
+        self.assertIn("Panel del grafo", panel)
+        self.assertIn("normalizar_nombre", panel)
+        self.assertNotIn("/*DATOS*/null", panel)
 
 
 if __name__ == "__main__":

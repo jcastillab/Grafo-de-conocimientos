@@ -48,7 +48,7 @@ def _reejecutar_en_venv():
 
 
 _reejecutar_en_venv()
-from tools.rag import analisis, busqueda, evaluar, indice, vectores, vista  # noqa: E402
+from tools.rag import analisis, busqueda, evaluar, indice, panel, vectores, vista  # noqa: E402
 
 for flujo in (sys.stdout, sys.stderr):
     try:
@@ -113,6 +113,10 @@ def cmd_actualizar(args):
             salida = vista.generar(con, cfg, log=log)
         except Exception as e:  # noqa: BLE001
             print(f"aviso: no se pudo generar grafo.html: {e}", file=sys.stderr)
+        try:
+            panel.generar(con, hallazgos, meta, log=log)
+        except Exception as e:  # noqa: BLE001
+            print(f"aviso: no se pudo generar panel.html: {e}", file=sys.stderr)
     nrepos = con.execute("select count(*) from repos").fetchone()[0]
     narch = con.execute("select count(*) from archivos").fetchone()[0]
     nsim = con.execute("select count(*) from simbolos").fetchone()[0]
