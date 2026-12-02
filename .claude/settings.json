@@ -1,0 +1,28 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/tools/grafo.py\" hook-sesion",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(python tools/grafo.py buscar:*)",
+      "Bash(python tools/grafo.py contexto:*)",
+      "Bash(python tools/grafo.py simbolo:*)",
+      "Bash(python tools/grafo.py esquema:*)",
+      "Bash(python tools/grafo.py repos:*)",
+      "Bash(python tools/grafo.py estado:*)",
+      "Bash(python tools/grafo.py verificar:*)",
+      "Bash(python tools/grafo.py actualizar:*)"
+    ]
+  }
+}

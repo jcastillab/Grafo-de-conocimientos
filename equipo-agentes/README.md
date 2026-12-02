@@ -32,7 +32,12 @@ claude plugin install equipo@equipo-agentes
 
 Reinicia Claude Code y comprueba que la interfaz muestre los agentes del plugin.
 
-Los hooks vienen desactivados en `plugins/equipo/hooks/hooks.pendiente.json`.
+`plugins/equipo/hooks/hooks.json` activa un único hook `SessionStart`
+(`grafo_sesion.py`): informa del RAG y refresca el índice en segundo plano; localiza
+el repositorio con `GRAFO_HOME`, `~/.grafo-home` (lo escribe `setup.ps1`) o por
+ruta relativa, y se silencia si la sesión ya está dentro del repo del grafo.
+
+Los demás hooks (tests y formato) siguen desactivados en `plugins/equipo/hooks/hooks.pendiente.json`.
 Antes de activarlos, revisa qué ejecutan, confirma que están permitidos en el
 entorno y sigue las instrucciones de esa configuración.
 
@@ -46,6 +51,8 @@ entorno y sigue las instrucciones de esa configuración.
 | `project-scout` | Documenta una carpeta seleccionada sin importar datos externos. |
 | `backend-fastapi`, `frontend-angular` | Implementan componentes según contratos y convenciones locales. |
 | `auditor-seguridad` | Revisa riesgos de seguridad con evidencia. |
+| `rag-explorador` | Responde preguntas sobre todos los repos con `grafo buscar` y citas verificadas. |
+| `auditor-duplicados` | Triar y priorizar los duplicados/errores de `grafo verificar`. |
 
 Los nombres son identificadores de la integración; cuando una plataforma no
 permita registrar esos perfiles, el agente puede leer el archivo Markdown

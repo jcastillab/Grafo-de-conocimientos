@@ -1,21 +1,17 @@
 ---
 name: actualizar-grafo
-description: Descubre y actualiza un grafo de conocimientos desde la carpeta base que indique la persona usuaria. Úsalo cuando pida generar, regenerar o actualizar el grafo.
+description: Actualiza con un solo comando el índice, el reporte de problemas y la visualización del grafo de todos los repositorios de la carpeta base. Úsalo cuando pidan generar, regenerar o actualizar el grafo.
 ---
 
-1. Determina la carpeta base a partir de la petición o del contexto actual. Si
-   no se puede identificar con certeza, pregunta; no asumas una ruta conocida.
-2. Lista únicamente las subcarpetas directas de esa carpeta. Excluye la propia
-   herramienta del grafo y archivos/carpetas de salida. No recorras subcarpetas
-   de forma recursiva salvo que se solicite.
-3. Para una vista básica, ejecuta el generador de este repositorio con la ruta
-   explícita de la carpeta base. No leas fichas, índices ni cachés de otro
-   origen; el generador debe comenzar sin metadatos implícitos.
-4. Solo si la persona solicita enriquecer la vista, inspecciona proyectos
-   dentro de la carpeta base y crea relaciones a partir de evidencia verificable
-   allí. No infieras relaciones por nombres parecidos.
-5. Si se solicita guardar fichas o datos auxiliares, acuerda primero su
-   ubicación y pasa esa ruta explícitamente al generador.
-6. Informa la ruta del HTML generado, cuántos nodos contiene y cualquier
-   limitación real. No menciones referencias a carpetas que no se hayan
-   solicitado ni encontrado en la carpeta base.
+1. Ejecuta `grafo actualizar` (= `python tools/grafo.py actualizar` en el
+   repositorio del grafo). Es incremental: solo reprocesa archivos nuevos o
+   modificados y detecta por sí solo repos nuevos o eliminados. `--forzar`
+   reindexa todo; `--repo R` limita a uno.
+2. La carpeta base es `..` respecto al repo del grafo (`grafo.config.json`). Si
+   está en otro sitio: `grafo actualizar --base "<ruta>"` (se recuerda en
+   `.grafo/local.json`). Si no puedes identificarla con certeza, pregunta.
+3. Resultados en `.grafo/`: `indice.sqlite` (RAG), `reporte.md` y
+   `reporte.json` (duplicados y errores), `grafo.html` (visualización;
+   relaciones solo con evidencia verificable: archivos o BD idénticos).
+4. Informa repos, archivos y símbolos indexados, errores y avisos, y la ruta del
+   HTML. No inventes relaciones ni cites repos que no estén en la base.

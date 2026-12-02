@@ -1,18 +1,14 @@
 ---
 name: ver-grafo
-description: Genera o muestra una visualización HTML de los proyectos contenidos en una carpeta base indicada por la persona usuaria.
+description: Genera y muestra la visualización HTML (grafo.html) de los repositorios de la carpeta base.
 ---
 
-1. Obtén la ruta de la carpeta base de la petición o del contexto actual. Si es
-   ambigua, pregunta antes de escanear.
-2. Genera el HTML con `tools/generar_grafo.py <carpeta-base>`. El modo normal
-   descubre carpetas desde cero y no carga inventarios, fichas ni dependencias
-   de otros orígenes.
-3. Solo pasa `--projects-dir` o `--deps-dir` si la persona pidió usar esos
-   metadatos y confirmó que corresponden a la misma carpeta base.
-4. No inventes relaciones. Una vista sin relaciones es válida si no se
-   proporcionaron relaciones verificadas.
-5. Abre o presenta el archivo HTML resultante si la plataforma lo permite; si
-   no, devuelve su ruta completa y cómo abrirlo.
-6. Resume el número de carpetas incluidas y la ubicación del archivo. No
-   reportes referencias a ubicaciones no consultadas.
+1. Ejecuta `grafo actualizar` (o `grafo actualizar --si-obsoleto 30` para no
+   repetir trabajo). Genera `.grafo/grafo.html` con un nodo por repositorio,
+   relaciones por evidencia verificable y vistas internas de dependencias Python.
+2. Si la plataforma lo permite, abre el HTML; si no, entrega su ruta completa.
+3. Para una vista mínima sin índice, `tools/generar_grafo.py <carpeta-base>`
+   sigue disponible (ver README); no carga fichas ni dependencias salvo que se
+   indiquen.
+4. Resume los repos incluidos y la ruta. No reportes referencias a ubicaciones
+   no consultadas.

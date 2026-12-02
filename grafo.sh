@@ -1,0 +1,3 @@
+#!/bin/sh
+# Lanzador para Linux/macOS: ./grafo.sh actualizar | buscar "texto" | ...
+exec python3 "$(dirname "$0")/tools/grafo.py" "$@"
