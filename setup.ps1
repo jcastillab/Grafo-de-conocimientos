@@ -15,7 +15,7 @@ param(
     [switch]$Plugin,     # registra el plugin "equipo" en Claude Code (requiere el CLI `claude`)
     [switch]$Path,       # añade este repositorio al PATH del usuario para usar `grafo ...` en cualquier sitio
     [switch]$Programar,  # crea una tarea programada horaria (schtasks) que ejecuta `grafo actualizar`
-    [switch]$Embeddings, # búsqueda semántica: crea .grafoenv, instala fastembed y descarga el modelo (~0,6 GB; el primer cálculo tarda ~15-20 min en CPU)
+    [switch]$Embeddings, # búsqueda semántica: crea .grafo/venv, instala fastembed y descarga el modelo (~0,6 GB; el primer cálculo tarda ~15-20 min en CPU)
     [switch]$SinIndice   # no ejecuta la primera indexación
 )
 $ErrorActionPreference = 'Stop'
