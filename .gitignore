@@ -1,0 +1,3 @@
+.grafo/
+__pycache__/
+*.pyc
