@@ -27,6 +27,8 @@ DEFECTO = {
         "parse_args", "ngOnInit", "ngOnDestroy", "constructor", "render", "app",
     ],
     "min_minutos_actualizacion": 60,
+    # Búsqueda semántica opcional (ver `grafo embeddings instalar`). peso = influencia frente a BM25.
+    "embeddings": {"modelo": "jinaai/jina-embeddings-v2-base-es", "peso": 1.5},
     # Grupos de términos equivalentes para ampliar la consulta (es/en y abreviaturas de código).
     "sinonimos": [
         ["configuracion", "config", "settings", "ajustes", "parametros"],

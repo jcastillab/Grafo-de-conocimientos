@@ -30,7 +30,25 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 
-from tools.rag import analisis, busqueda, config, evaluar, indice, vista  # noqa: E402
+from tools.rag import config  # noqa: E402
+
+USAN_EMBEDDINGS = {"actualizar", "buscar", "contexto", "evaluar", "embeddings", "agregar", "vigilar"}
+
+
+def _reejecutar_en_venv():
+    """Si existe .grafo/venv (embeddings instalados), ejecuta el comando con su Python."""
+    if os.environ.get("GRAFO_EN_VENV") or len(sys.argv) < 2 or sys.argv[1] not in USAN_EMBEDDINGS:
+        return
+    if sys.argv[1] == "embeddings" and len(sys.argv) > 2 and sys.argv[2] == "instalar":
+        return
+    py = config.DATOS / "venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    if py.is_file() and Path(sys.executable).resolve() != py.resolve():
+        r = subprocess.run([str(py), str(Path(__file__).resolve()), *sys.argv[1:]], env={**os.environ, "GRAFO_EN_VENV": "1"})
+        sys.exit(r.returncode)
+
+
+_reejecutar_en_venv()
+from tools.rag import analisis, busqueda, evaluar, indice, vectores, vista  # noqa: E402
 
 for flujo in (sys.stdout, sys.stderr):
     try:
@@ -78,6 +96,11 @@ def cmd_actualizar(args):
             return 0
     inicio = time.time()
     con, cambios = indice.actualizar(cfg, forzar=args.forzar, solo=args.repo, log=log)
+    if not args.sin_embeddings and vectores.disponible() and os.environ.get("GRAFO_SIN_EMBEDDINGS") is None:
+        try:
+            vectores.indexar(con, cfg, log=log)
+        except Exception as e:  # noqa: BLE001
+            print(f"aviso: embeddings omitidos: {e}", file=sys.stderr)
     hallazgos = analisis.analizar(con, cfg)
     meta = {"base": str(cfg["base_abs"]), "fecha": datetime.now().strftime("%Y-%m-%d %H:%M")}
     config.DATOS.mkdir(exist_ok=True)
@@ -164,6 +187,30 @@ def cmd_evaluar(args):
     return 0 if r[f"acierto@{args.k}"] >= args.minimo else 1
 
 
+def cmd_embeddings(args):
+    cfg = config.cargar()
+    if args.accion == "instalar":
+        if args.modelo:
+            datos = json.loads((config.RAIZ / "grafo.config.json").read_text(encoding="utf-8")) if (config.RAIZ / "grafo.config.json").is_file() else {}
+            datos.setdefault("embeddings", {})["modelo"] = args.modelo
+            (config.RAIZ / "grafo.config.json").write_text(json.dumps(datos, indent=2, ensure_ascii=False) + chr(10), encoding="utf-8")
+            cfg = config.cargar()
+        py = vectores.instalar(cfg, log=lambda *a: print(*a, file=sys.stderr))
+        return subprocess.run([str(py), str(Path(__file__).resolve()), "embeddings", "calcular"],
+                              env={**os.environ, "GRAFO_EN_VENV": "1"}).returncode
+    if not vectores.disponible():
+        print("Embeddings no instalados. Ejecuta: grafo embeddings instalar")
+        return 0 if args.accion == "estado" else 1
+    con = indice.abrir()
+    if args.accion == "calcular":
+        n = vectores.indexar(con, cfg, log=_log(False))
+        print(f"Vectores listos ({n} fragmentos únicos nuevos).")
+    vectores.asegurar_tabla(con)
+    print(f"Modelo: {vectores.nombre_modelo(cfg)} · vectores: {con.execute('select count(*) from vec').fetchone()[0]} "
+          f"de {con.execute('select count(*) from chunks').fetchone()[0]} fragmentos")
+    return 0
+
+
 def cmd_repos(args):
     con = _con_indice()
     for r in con.execute("select * from repos order by nombre collate nocase"):
@@ -212,7 +259,7 @@ def cmd_agregar(args):
             sys.exit(f"{ruta} no está directamente dentro de la base ({base}). Muévela o cópiala allí; "
                      "no se crean enlaces ni copias automáticamente.")
     return cmd_actualizar(argparse.Namespace(base=args.base, forzar=False, si_obsoleto=None, sin_html=False,
-                                             silencioso=False, repo=None))
+                                             silencioso=False, repo=None, sin_embeddings=False))
 
 
 def cmd_vigilar(args):
@@ -220,7 +267,7 @@ def cmd_vigilar(args):
     try:
         while True:
             cmd_actualizar(argparse.Namespace(base=args.base, forzar=False, si_obsoleto=None, sin_html=False,
-                                              silencioso=True, repo=None))
+                                              silencioso=True, repo=None, sin_embeddings=False))
             time.sleep(args.cada)
     except KeyboardInterrupt:
         return 0
@@ -274,6 +321,7 @@ def main():
     a.add_argument("--repo", action="append", help="solo este repo (repetible)")
     a.add_argument("--si-obsoleto", type=float, metavar="MIN", help="no hace nada si el índice tiene menos de MIN minutos")
     a.add_argument("--sin-html", action="store_true")
+    a.add_argument("--sin-embeddings", action="store_true", help="no calcula vectores semánticos")
     a.add_argument("--silencioso", action="store_true")
     a.add_argument("--liberar-bloqueo", action="store_true", help=argparse.SUPPRESS)
     a.set_defaults(fn=cmd_actualizar)
@@ -313,6 +361,11 @@ def main():
     ev.add_argument("-k", type=int, default=5)
     ev.add_argument("--minimo", type=float, default=0.0, help="acierto@k mínimo; si no se alcanza, sale con 1")
     ev.set_defaults(fn=cmd_evaluar)
+
+    em = sub.add_parser("embeddings", help="búsqueda semántica opcional")
+    em.add_argument("accion", choices=["instalar", "calcular", "estado"])
+    em.add_argument("--modelo", help="modelo de fastembed (se guarda en grafo.config.json)")
+    em.set_defaults(fn=cmd_embeddings)
 
     sub.add_parser("repos", help="repos indexados").set_defaults(fn=cmd_repos)
     sub.add_parser("estado", help="estado del índice").set_defaults(fn=cmd_estado)

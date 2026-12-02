@@ -394,6 +394,8 @@ def descubrir_repos(cfg):
 
 
 def _borrar_archivo(con, archivo_id):
+    if con.execute("select 1 from sqlite_master where name='vec'").fetchone():
+        con.execute("delete from vec where chunk_id in (select id from chunks where archivo_id=?)", (archivo_id,))
     con.execute("delete from fts where rowid in (select id from chunks where archivo_id=?)", (archivo_id,))
     for tabla in ("chunks", "simbolos", "bd", "zips"):
         con.execute(f"delete from {tabla} where archivo_id=?", (archivo_id,))

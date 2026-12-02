@@ -15,6 +15,7 @@ param(
     [switch]$Plugin,     # registra el plugin "equipo" en Claude Code (requiere el CLI `claude`)
     [switch]$Path,       # añade este repositorio al PATH del usuario para usar `grafo ...` en cualquier sitio
     [switch]$Programar,  # crea una tarea programada horaria (schtasks) que ejecuta `grafo actualizar`
+    [switch]$Embeddings, # búsqueda semántica: crea .grafoenv, instala fastembed y descarga el modelo (~0,6 GB; el primer cálculo tarda ~15-20 min en CPU)
     [switch]$SinIndice   # no ejecuta la primera indexación
 )
 $ErrorActionPreference = 'Stop'
@@ -34,6 +35,11 @@ Write-Host "Python $version OK ($py)"
 
 # Recuerda dónde está el repositorio (lo usa el hook del plugin cuando se instala por copia).
 Set-Content -Path (Join-Path $HOME '.grafo-home') -Value $aqui -Encoding UTF8
+
+if ($Embeddings) {
+    & $py (Join-Path $aqui 'tools\grafo.py') embeddings instalar
+    if ($LASTEXITCODE -ne 0) { throw 'La instalación de embeddings falló.' }
+}
 
 if (-not $SinIndice) {
     $args = @('actualizar')

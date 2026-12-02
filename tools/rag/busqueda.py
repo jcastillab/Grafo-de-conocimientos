@@ -1,8 +1,10 @@
 """Recuperación: BM25 (FTS5) con identificadores separados, deduplicación y citas."""
 
+import os
 import re
 import sqlite3
 
+from tools.rag import vectores
 from tools.rag.indice import es_ruta_test, partir_identificadores
 
 VACIAS = {
@@ -121,6 +123,31 @@ def _buscar(con, consulta, k, repo, tipo):
             rrf[f["id"]] = rrf.get(f["id"], 0.0) + 1.0 / (30 + rango)
         if len(terminos) == 1:
             break
+    # Semántica (opcional): los vecinos por embeddings entran en la misma fusión.
+    if not os.environ.get("GRAFO_SIN_EMBEDDINGS"):
+        try:
+            from tools.rag import config
+            cfg = config.cargar()
+        except Exception:  # noqa: BLE001
+            cfg = {}
+        peso = float(os.environ.get("GRAFO_PESO_EMBEDDINGS") or (cfg.get("embeddings") or {}).get("peso", 1.5))
+        vecinos = vectores.similares(con, cfg, consulta, k=k * 8)
+        if vecinos:
+            por_sim = {i: sc for i, sc in vecinos}
+            marcas = ",".join("?" * len(por_sim))
+            extra = ""
+            ps = list(por_sim)
+            if repo:
+                extra += " and repo = ? collate nocase"
+                ps.append(repo)
+            if tipo:
+                extra += " and tipo = ?"
+                ps.append(tipo)
+            filas_v = {f["id"]: f for f in con.execute(f"select *, 0.0 as puntaje from chunks where id in ({marcas}){extra}", ps)}
+            ordenados = sorted(filas_v, key=lambda i: -por_sim[i] * _factor(filas_v[i]["ruta"]))
+            for rango, i in enumerate(ordenados):
+                por_id.setdefault(i, filas_v[i])
+                rrf[i] = rrf.get(i, 0.0) + peso / (30 + rango)
     filas = [por_id[i] for i in sorted(rrf, key=lambda i: -rrf[i])]
     # Deduplicar por contenido idéntico (copias entre repos o corridas) y citar dónde más aparece.
     grupos, orden = {}, []

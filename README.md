@@ -12,7 +12,7 @@ un repositorio) y ofrece, con un solo comando:
   y zips redundantes, archivos con errores de sintaxis.
 - **Visualización** `grafo.html` con relaciones solo por evidencia verificable.
 
-Solo biblioteca estándar de Python 3.9+ (con SQLite FTS5, incluido en python.org).
+Solo biblioteca estándar de Python 3.9+ (con SQLite FTS5, incluido en python.org); la búsqueda semántica es un extra opcional.
 
 ## Inicio rápido
 
@@ -33,6 +33,7 @@ vive en `.grafo/` (ignorado por Git y regenerable).
 | `grafo contexto "texto"` | Paquete de contexto listo para un prompt |
 | `grafo simbolo nombre` / `grafo esquema [tabla]` | Dónde se define una función; tablas y columnas |
 | `grafo verificar [--severidad error] [--json] [--fallar-si-error]` | Problemas detectados |
+| `grafo embeddings instalar\|calcular\|estado` | Búsqueda semántica opcional (ver abajo) |
 | `grafo evaluar [--casos f.json] [--minimo 0.8]` | Mide la calidad de recuperación (acierto@k, MRR) con tus propias preguntas |
 | `grafo agregar <url-git>` | Clona un repo en la base y lo indexa |
 | `grafo vigilar --cada 300` | Actualiza en bucle |
@@ -71,6 +72,21 @@ según el tamaño de los repos; las siguientes son incrementales).
 - Otras herramientas: basta con indicar que lean `AGENTS.md` y usen los comandos
   `grafo buscar` / `grafo contexto`.
 
+### Búsqueda semántica (opcional)
+
+Sin dependencias, la búsqueda es léxica (BM25). Con `grafo embeddings instalar`
+(o `setup.ps1 -Embeddings`) se crea `.grafo/venv` con `fastembed` (ONNX, CPU),
+se descarga el modelo `jinaai/jina-embeddings-v2-base-es` (bilingüe español/inglés,
+~0,6 GB) y se calculan vectores de los fragmentos. Desde entonces `buscar`,
+`contexto` y `evaluar` se re-ejecutan solos con ese Python y fusionan BM25 + vecinos
+semánticos. El primer cálculo tarda ~15-20 min en CPU para ~12 000 fragmentos;
+después `actualizar` solo embebe lo nuevo (el contenido idéntico se embebe una vez).
+Si falla o no está instalado, todo sigue funcionando con BM25. Cambiar de modelo:
+`grafo embeddings instalar --modelo <nombre-fastembed>`; `GRAFO_SIN_EMBEDDINGS=1`
+lo desactiva en una ejecución. En una prueba con tus repos (24 preguntas
+parafraseadas, sin palabras en común con el texto) el acierto@5 pasó de 0,63 (solo
+BM25) a 0,83-0,88; con preguntas léxicas se mantiene en 0,95-1,0.
+
 ### Calidad de la recuperación
 
 El ranking combina BM25 (título > ruta > texto), expansión de plurales y
@@ -80,7 +96,7 @@ rangos entre «todos los términos» y «alguno», y penaliza tests y carpetas
 en `.grafo/casos.json` (`[{"consulta": "...", "esperado": ["subcadena de ruta"]}]`)
 y ejecuta `grafo evaluar`; con `--minimo` sirve como control de regresión.
 
-Límites conocidos: la búsqueda es léxica (BM25), no semántica; las BD se
+Límites conocidos: sin el extra de embeddings la búsqueda es solo léxica; las BD se
 inspeccionan en modo solo lectura (`immutable`), y los archivos pesados duplicados
 se comparan por tamaño + muestreo de contenido (se indica en el reporte).
 
