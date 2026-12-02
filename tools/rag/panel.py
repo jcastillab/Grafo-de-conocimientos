@@ -3,6 +3,7 @@ externas con resumen, grafo de repos, hallazgos, búsqueda y esquemas de BD."""
 
 import ast
 import json
+import re
 import warnings
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -148,9 +149,34 @@ def datos(con, hallazgos, meta):
             "chunks": chunks, "bd": bd}
 
 
-def generar(con, hallazgos, meta, log=print):
+AJUSTES_ARTIFACT = """
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+body{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{top:env(safe-area-inset-top,0px);margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{padding-left:0;padding-right:0}
+</style>
+"""
+
+
+def como_artifact(html):
+    """Convierte panel.html en una página para publicar como Artifact: el visor añade el esqueleto
+    del documento, así que solo se conservan el título, los estilos y el cuerpo."""
+    titulo = re.search(r"<title>.*?</title>", html, re.S).group(0)
+    estilos = re.search(r"<style>.*?</style>", html, re.S).group(0)
+    cuerpo = re.search(r"<body>(.*)</body>", html, re.S).group(1)
+    return titulo + AJUSTES_ARTIFACT + estilos + "\n" + cuerpo
+
+
+def generar(con, hallazgos, meta, log=print, artifact=None):
     cuerpo = json.dumps(datos(con, hallazgos, meta), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     salida = DATOS / "panel.html"
-    salida.write_text(PLANTILLA.read_text(encoding="utf-8").replace("/*DATOS*/null", cuerpo), encoding="utf-8")
+    html = PLANTILLA.read_text(encoding="utf-8").replace("/*DATOS*/null", cuerpo)
+    salida.write_text(html, encoding="utf-8")
     log(f"Panel: {salida}")
+    if artifact:
+        destino = Path(artifact)
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_text(como_artifact(html), encoding="utf-8")
+        log(f"Página para artifact: {destino}")
     return salida

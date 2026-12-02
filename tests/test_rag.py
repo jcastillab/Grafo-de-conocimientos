@@ -134,6 +134,18 @@ class RagTests(unittest.TestCase):
         self.assertIn("Dependencias", panel)
         self.assertIn(chr(34) + "calls" + chr(34), panel)
 
+    def test_panel_para_compartir_y_artifact(self):
+        self.grafo("actualizar", "--silencioso")
+        destino = Path(self.tmp.name) / "compartir"
+        pagina = Path(self.tmp.name) / "art" / "index.html"
+        self.grafo("panel", "--copiar", str(destino), "--artifact", str(pagina))
+        self.assertIn("alfa", (destino / "index.html").read_text(encoding="utf-8"))
+        art = pagina.read_text(encoding="utf-8")
+        self.assertTrue(art.startswith("<title>"))
+        self.assertNotIn("<!doctype", art.lower())
+        self.assertIn("viewport-fit-sides", art)
+        self.assertIn("triage", art)
+
 
 if __name__ == "__main__":
     unittest.main()

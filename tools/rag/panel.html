@@ -6,8 +6,8 @@
 <title>Panel del grafo de conocimientos</title>
 <style>
 :root{--bg:#f6f7f9;--panel:#fff;--tx:#1c2430;--mut:#667085;--bd:#e2e6ec;--ac:#2f6fed;--err:#d92d20;--avi:#dc6803;--inf:#667085;--ok:#12805c}
-@media (prefers-color-scheme:dark){:root:not([data-t=l]){--bg:#10141b;--panel:#171c25;--tx:#e6e9ef;--mut:#98a2b3;--bd:#2a3140;--ac:#6b9bff;--err:#ff6b5f;--avi:#f5a742;--inf:#98a2b3;--ok:#4cc38a}}
-:root[data-t=d]{--bg:#10141b;--panel:#171c25;--tx:#e6e9ef;--mut:#98a2b3;--bd:#2a3140;--ac:#6b9bff;--err:#ff6b5f;--avi:#f5a742;--inf:#98a2b3;--ok:#4cc38a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#10141b;--panel:#171c25;--tx:#e6e9ef;--mut:#98a2b3;--bd:#2a3140;--ac:#6b9bff;--err:#ff6b5f;--avi:#f5a742;--inf:#98a2b3;--ok:#4cc38a}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#10141b;--panel:#171c25;--tx:#e6e9ef;--mut:#98a2b3;--bd:#2a3140;--ac:#6b9bff;--err:#ff6b5f;--avi:#f5a742;--inf:#98a2b3;--ok:#4cc38a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,Segoe UI,sans-serif}
 header{display:flex;gap:16px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--bd);background:var(--panel);position:sticky;top:0;z-index:5;flex-wrap:wrap}
 h1{font-size:16px;margin:0}header small{color:var(--mut)}
@@ -63,13 +63,30 @@ const col=i=>COL[i%COL.length], repo=i=>i>=0&&R[i]?R[i].nombre:'?';
 const CAT={ 'funcion-redefinida':'Función redefinida en el mismo archivo','funcion-duplicada':'Función duplicada','funcion-divergente':'Mismo nombre, distinta implementación','carpeta-duplicada':'Carpeta duplicada','bd-duplicada':'BD duplicada','bd-misma-estructura':'BD con la misma estructura','tabla-esquema-distinto':'Tabla con esquema distinto','tabla-definida-varias-veces':'Tabla definida varias veces','archivo-duplicado':'Archivo duplicado','activo-pesado-duplicado':'Activo pesado duplicado','zip-redundante':'ZIP redundante','archivo-ilegible':'Archivo ilegible'};
 const cnt=(a,f)=>{const o={};a.forEach(x=>{const k=f(x);o[k]=(o[k]||0)+1});return o};
 const SEV=cnt(D.hallazgos,h=>h.s), CATS=cnt(D.hallazgos,h=>h.c);
+
+const ESTADOS={pendiente:'Pendiente',revision:'En revisión',resuelto:'Resuelto',descartado:'Descartado'};
+const claveH=h=>{let x=5381;const s=h.c+'|'+h.t;for(let i=0;i<s.length;i++)x=((x<<5)+x+s.charCodeAt(i))|0;return 'h'+(x>>>0).toString(36)};
+const EQ={modo:'local',datos:{},escribe:true,db:null,alCambiar:null,error:'',
+  de(h){return this.datos[claveH(h)]||{}},
+  estado(h){return this.de(h).estado||'pendiente'},
+  cuenta(){const o={pendiente:0,revision:0,resuelto:0,descartado:0};D.hallazgos.forEach(h=>o[this.estado(h)]=(o[this.estado(h)]||0)+1);return o},
+  avisar(){if(this.alCambiar)this.alCambiar()},
+  async guardar(h,parche){const k=claveH(h),nuevo={...(this.datos[k]||{}),...parche,c:h.c,t:h.t.slice(0,160),s:h.s,actualizado:new Date().toISOString()};this.datos[k]=nuevo;this.error='';
+    if(this.db){try{await this.db.doc('triage/'+k).set(nuevo)}catch(e){this.error='No se pudo guardar: '+(e&&(e.code||e.message)||e)}}
+    else{try{localStorage.setItem('grafo-triage',JSON.stringify(this.datos))}catch(e){this.error='Este navegador no permite guardar localmente.'}}
+    this.avisar()},
+  async init(){try{this.db=await (window.claude&&window.claude.use?window.claude.use('db'):null)}catch(e){this.db=null}
+    if(this.db){this.modo='equipo';
+      try{const u=await window.claude.use('user');const w=u&&u.can?await u.can('data.write'):null;this.escribe=w!==false}catch(e){}
+      try{this.db.collection('triage').onSnapshot(s=>{const o={};s.docs.forEach(d=>{o[d.id]=d.data()});this.datos=o;this.avisar()},e=>{this.error='Sin conexión con los datos del equipo ('+(e&&e.code||'error')+').';this.avisar()})}catch(e){this.error='No se pudo abrir el estado del equipo.'}
+    }else{try{this.datos=JSON.parse(localStorage.getItem('grafo-triage')||'{}')}catch(e){this.datos={}}this.avisar()}}};
 $('#sub').textContent=`${D.meta.base} · ${D.meta.fecha}`;
-const VIEWS={resumen:'Resumen',grafo:'Grafo',deps:'Dependencias',mapa:'Mapa de archivos',hallazgos:'Hallazgos',buscar:'Buscar',bd:'Esquemas BD'};
+const VIEWS={resumen:'Resumen',grafo:'Grafo',deps:'Dependencias',mapa:'Mapa de archivos',hallazgos:'Hallazgos',buscar:'Buscar',bd:'Esquemas BD',equipo:'Equipo'};
 let cur='resumen';
 $('#nav').innerHTML=Object.entries(VIEWS).map(([k,v])=>`<button data-v="${k}">${v}</button>`).join('');
 $('#nav').onclick=e=>{const v=e.target.dataset.v;if(v)go(v)};
-$('#tema').onclick=()=>{const r=document.documentElement;r.dataset.t=(r.dataset.t==='d'||(!r.dataset.t&&matchMedia('(prefers-color-scheme:dark)').matches))?'l':'d';go(cur)};
-function go(v,arg){cur=v;[...$('#nav').children].forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('#m').innerHTML='';VIEW[v]($('#m'),arg);location.hash=v}
+$('#tema').onclick=()=>{const r=document.documentElement;r.dataset.theme=(r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches))?'light':'dark';go(cur)};
+function go(v,arg){cur=v;EQ.alCambiar=null;[...$('#nav').children].forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('#m').innerHTML='';VIEW[v]($('#m'),arg);location.hash=v}
 const sev=s=>`<span class="tag ${s}">${s}</span>`;
 function barras(obj,color){const t=Math.max(1,...Object.values(obj));return Object.entries(obj).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div style="margin:5px 0"><div style="display:flex;justify-content:space-between"><span>${esc(k)}</span><b>${v.toLocaleString()}</b></div><div class="bar"><i style="width:${100*v/t}%;background:${color(k)}"></i></div></div>`).join('')}
 
@@ -114,7 +131,7 @@ resumen(el){
    <div class="card"><b>${R.length}</b><span>repositorios</span></div><div class="card"><b>${f.toLocaleString()}</b><span>archivos indexados</span></div>
    <div class="card"><b>${s.toLocaleString()}</b><span>símbolos</span></div><div class="card"><b>${D.chunks.length.toLocaleString()}</b><span>fragmentos de búsqueda</span></div>
    <div class="card"><b>${t.toLocaleString()}</b><span>tablas de BD</span></div><div class="card"><b>${fmtB(b)}</b><span>volumen total</span></div>
-   <div class="card"><b class="error">${SEV.error||0}</b><span>errores</span></div><div class="card"><b class="aviso">${SEV.aviso||0}</b><span>avisos</span></div>
+   <div class="card"><b class="error">${SEV.error||0}</b><span>errores</span></div><div class="card"><b class="aviso">${SEV.aviso||0}</b><span>avisos</span></div><div class="card"><b class="ok">${EQ.cuenta().resuelto}</b><span>hallazgos resueltos por el equipo</span></div>
    <div class="card"><b>${fmtB(rec)}</b><span>duplicados (suma de bytes reportados)</span></div></div>
    <div class="grid">
    <div class="box"><h2>Hallazgos por categoría</h2>${barras(Object.fromEntries(Object.entries(CATS).map(([k,v])=>[CAT[k]||k,v])),()=>'var(--ac)')}</div>
@@ -227,18 +244,38 @@ mapa(el){
   $('#mr').onchange=$('#mm').onchange=draw;draw();
 },
 hallazgos(el,arg){
-  const st={q:'',s:'',c:'',r:arg&&arg.repo!=null?arg.repo:-1,p:0};
+  const st={q:'',s:'',c:'',e:'',r:arg&&arg.repo!=null?arg.repo:-1,p:0};
   el.innerHTML=`<div class="row"><input type="search" id="q" placeholder="Filtrar por texto…"><select id="s"><option value="">Toda severidad</option><option>error</option><option>aviso</option><option>info</option></select>
    <select id="c"><option value="">Toda categoría</option>${Object.keys(CATS).map(c=>`<option value="${c}">${esc(CAT[c]||c)} (${CATS[c]})</option>`).join('')}</select>
-   <select id="r"><option value="-1">Todos los repos</option>${R.map((r,i)=>`<option value="${i}">${esc(r.nombre)}</option>`).join('')}</select><span class="sub" id="nn"></span></div><div class="box" id="lst"></div><div class="pg" id="pg"></div>`;
+   <select id="r"><option value="-1">Todos los repos</option>${R.map((r,i)=>`<option value="${i}">${esc(r.nombre)}</option>`).join('')}</select><select id="e"><option value="">Todo estado</option>${Object.entries(ESTADOS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><span class="sub" id="nn"></span></div><div class="sub" id="eqn"></div><div class="box" id="lst"></div><div class="pg" id="pg"></div>`;
   $('#r').value=st.r;
-  const draw=()=>{const q=st.q.toLowerCase();const L=D.hallazgos.filter(h=>(!st.s||h.s===st.s)&&(!st.c||h.c===st.c)&&(st.r<0||h.u.some(u=>u[0]===st.r))&&(!q||(h.t+' '+h.d+' '+h.u.map(u=>u[1]).join(' ')).toLowerCase().includes(q)));
+  const draw=()=>{const q=st.q.toLowerCase();$('#eqn').textContent=EQ.error||(EQ.modo==='equipo'?(EQ.escribe?'Estado compartido con el equipo: los cambios los ve todo el que abra este panel.':'Estado compartido con el equipo (solo lectura para tu nivel de acceso).'):'Estado guardado solo en este navegador. Publica el panel como artifact para compartirlo con el equipo.');const L=D.hallazgos.filter(h=>(!st.s||h.s===st.s)&&(!st.c||h.c===st.c)&&(!st.e||EQ.estado(h)===st.e)&&(st.r<0||h.u.some(u=>u[0]===st.r))&&(!q||(h.t+' '+h.d+' '+h.u.map(u=>u[1]).join(' ')).toLowerCase().includes(q)));
     const P=50,pages=Math.max(1,Math.ceil(L.length/P));st.p=Math.min(st.p,pages-1);$('#nn').textContent=`${L.length} resultados`;
-    $('#lst').innerHTML=L.slice(st.p*P,st.p*P+P).map(h=>`<details class="hit"><summary>${sev(h.s)} <span class="sub">${esc(CAT[h.c]||h.c)}</span> ${esc(h.t)} ${h.b?`<span class="sub">· ${fmtB(h.b)}</span>`:''}</summary>
-      <div class="sub" style="margin:6px 0">${esc(h.d)}</div>${h.u.map(u=>`<div class="mono"><span style="color:${col(u[0])}">●</span> ${esc(repo(u[0]))} / ${esc(u[1])}${u[2]?':'+u[2]:''}</div>`).join('')}${h.n>h.u.length?`<div class="sub">… y ${h.n-h.u.length} más (ver reporte.md)</div>`:''}</details>`).join('')||'<div class="sub">Sin resultados.</div>';
+    $('#lst').innerHTML=L.slice(st.p*P,st.p*P+P).map(h=>`<details class="hit"><summary>${sev(h.s)} <span class="sub">${esc(CAT[h.c]||h.c)}</span> ${esc(h.t)} ${h.b?`<span class="sub">· ${fmtB(h.b)}</span>`:''} ${EQ.estado(h)!=='pendiente'?`<span class="tag ok">${ESTADOS[EQ.estado(h)]}${EQ.de(h).resp?' · '+esc(EQ.de(h).resp):''}</span>`:''}</summary>
+      <div class="sub" style="margin:6px 0">${esc(h.d)}</div>${h.u.map(u=>`<div class="mono"><span style="color:${col(u[0])}">●</span> ${esc(repo(u[0]))} / ${esc(u[1])}${u[2]?':'+u[2]:''}</div>`).join('')}${h.n>h.u.length?`<div class="sub">… y ${h.n-h.u.length} más (ver reporte.md)</div>`:''}<div class="row tri" data-k="${h.id}" style="margin:10px 0 0"><select class="te" ${EQ.escribe?'':'disabled'}>${Object.entries(ESTADOS).map(([k,v])=>`<option value="${k}"${EQ.estado(h)===k?' selected':''}>${v}</option>`).join('')}</select><input class="tr" placeholder="Responsable" value="${esc(EQ.de(h).resp||'')}" ${EQ.escribe?'':'disabled'}><input class="tn" placeholder="Nota" value="${esc(EQ.de(h).nota||'')}" style="flex:1;min-width:180px" ${EQ.escribe?'':'disabled'}></div></details>`).join('')||'<div class="sub">Sin resultados.</div>';
     $('#pg').innerHTML=`<button class="btn" id="a">←</button> ${st.p+1} / ${pages} <button class="btn" id="b">→</button>`;
     $('#a').onclick=()=>{st.p=Math.max(0,st.p-1);draw()};$('#b').onclick=()=>{st.p=Math.min(pages-1,st.p+1);draw()}};
-  $('#q').oninput=e=>{st.q=e.target.value;st.p=0;draw()};['s','c','r'].forEach(k=>$('#'+k).onchange=e=>{st[k]=k==='r'?+e.target.value:e.target.value;st.p=0;draw()});draw();
+  const porId=new Map(D.hallazgos.map(x=>[String(x.id),x]));
+  $('#lst').addEventListener('change',e=>{const f=e.target.closest('.tri');if(!f)return;const x=porId.get(f.dataset.k);EQ.guardar(x,{estado:f.querySelector('.te').value,resp:f.querySelector('.tr').value.trim(),nota:f.querySelector('.tn').value.trim()})});
+  EQ.alCambiar=()=>{if(!$('#lst')||$('#lst').querySelector('details[open]'))return;draw()};
+  $('#q').oninput=e=>{st.q=e.target.value;st.p=0;draw()};['s','c','r','e'].forEach(k=>$('#'+k).onchange=e=>{st[k]=k==='r'?+e.target.value:e.target.value;st.p=0;draw()});draw();
+},
+equipo(el){
+  const pinta=()=>{const c=EQ.cuenta(),tot=D.hallazgos.length,hechos=c.resuelto+c.descartado,
+    items=Object.values(EQ.datos).filter(x=>x.estado&&x.estado!=='pendiente').sort((a,b)=>(b.actualizado||'').localeCompare(a.actualizado||'')),
+    por={};items.forEach(x=>{const k=x.resp||'(sin responsable)';(por[k]=por[k]||{revision:0,resuelto:0,descartado:0})[x.estado]++});
+    el.innerHTML=`<div class="cards"><div class="card"><b>${tot}</b><span>hallazgos en total</span></div><div class="card"><b>${c.pendiente}</b><span>pendientes</span></div><div class="card"><b class="aviso">${c.revision}</b><span>en revisión</span></div><div class="card"><b class="ok">${c.resuelto}</b><span>resueltos</span></div><div class="card"><b>${c.descartado}</b><span>descartados</span></div></div>
+    <div class="box" style="margin-bottom:12px"><h2>Avance del equipo</h2><div class="bar" style="height:14px"><i style="width:${100*c.resuelto/tot}%;background:var(--ok)"></i><i style="width:${100*c.descartado/tot}%;background:var(--mut)"></i><i style="width:${100*c.revision/tot}%;background:var(--avi)"></i></div>
+      <div class="sub" style="margin-top:6px">${(100*hechos/tot).toFixed(1)}% cerrado (resuelto o descartado). ${EQ.error?esc(EQ.error):EQ.modo==='equipo'?'Estado compartido: lo ven y lo editan todos los que tengan acceso.':'Estado local de este navegador (no compartido).'}</div></div>
+    <div class="grid"><div class="box"><h2>Por responsable</h2>${Object.keys(por).length?`<table><tr><th>Responsable</th><th>En revisión</th><th>Resueltos</th><th>Descartados</th></tr>${Object.entries(por).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.revision}</td><td>${v.resuelto}</td><td>${v.descartado}</td></tr>`).join('')}</table>`:'<div class="sub">Aún nadie ha marcado hallazgos. Abre la pestaña Hallazgos, despliega uno y cambia su estado.</div>'}</div>
+    <div class="box"><h2>Cómo trabajar en equipo</h2><ol style="margin:0;padding-left:18px;line-height:1.7">
+      <li>Cada integrante deja los repos en una misma carpeta y ejecuta <code>setup.ps1</code> (o <code>grafo actualizar</code>).</li>
+      <li><code>grafo actualizar</code> regenera índice, reporte y este panel. Es incremental.</li>
+      <li>Reparte el trabajo desde <b>Hallazgos</b>: estado, responsable y nota por cada uno.</li>
+      <li>Para IA: el plugin <code>equipo</code> instala el hook de sesión y los agentes <code>rag-explorador</code> y <code>auditor-duplicados</code>.</li>
+      <li>Comparte la configuración (<code>grafo.config.json</code>) por Git; el índice <code>.grafo/</code> es local y se regenera.</li></ol></div></div>
+    <div class="box" style="margin-top:12px"><h2>Actividad reciente</h2>${items.slice(0,40).map(x=>`<div class="hit">${sev(x.s||'info')} ${esc(x.t||'')} <span class="tag ok">${ESTADOS[x.estado]}</span>${x.resp?` <b>${esc(x.resp)}</b>`:''}${x.nota?`<div class="sub">${esc(x.nota)}</div>`:''}<div class="sub">${x.actualizado?new Date(x.actualizado).toLocaleString('es'):''}</div></div>`).join('')||'<div class="sub">Sin actividad todavía.</div>'}</div>`};
+  pinta();EQ.alCambiar=pinta;
 },
 buscar(el){
   const TIPOS=[...new Set(D.chunks.map(c=>c[3]))];
@@ -258,6 +295,8 @@ bd(el){
   $('#q').oninput=$('#rep').onchange=draw;draw();
 }};
 go(VIEW[location.hash.slice(1)]?location.hash.slice(1):'resumen');
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(VIEW[v]&&v!==cur)go(v)});
+EQ.init();
 </script>
 </body>
 </html>

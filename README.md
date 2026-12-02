@@ -18,6 +18,27 @@ un repositorio) y ofrece, con un solo comando:
 
 Solo biblioteca estándar de Python 3.9+ (con SQLite FTS5, incluido en python.org); la búsqueda semántica es un extra opcional.
 
+## Uso en equipo
+
+El grafo está pensado para que varias personas trabajen sobre los mismos repositorios:
+
+1. **Misma estructura.** Cada integrante deja los repos como subcarpetas de una carpeta base y
+   clona este repositorio junto a ellos (o dentro, con `grafo.config.json`). Luego ejecuta
+   `setup.ps1` (Windows) o `grafo.sh` y después `grafo actualizar`.
+2. **Configuración compartida por Git.** `grafo.config.json` (repos excluidos, sinónimos,
+   ignorados) va al repositorio. El índice `.grafo/` es local y se regenera: no se sube.
+3. **Panel para todos.** `grafo panel --copiar <carpeta>` deja un `index.html` autónomo que se
+   puede servir desde una intranet, GitHub Pages o una unidad de red. `grafo panel --artifact
+   <archivo>` genera la misma página lista para publicar como Artifact de Claude.
+4. **Reparto de hallazgos.** En la pestaña *Hallazgos* cada duplicado puede marcarse como
+   pendiente, en revisión, resuelto o descartado, con responsable y nota. Publicado como
+   Artifact (con base de datos) el estado se comparte entre quienes tengan acceso; abierto como
+   archivo local se guarda solo en ese navegador. La pestaña *Equipo* resume el avance.
+5. **Agentes.** El plugin `equipo` instala el hook de sesión y los agentes `rag-explorador` y
+   `auditor-duplicados`, de modo que cada sesión de Claude Code parte con el RAG actualizado.
+6. **Control de calidad.** `grafo verificar --fallar-si-error` devuelve código 1 si hay errores
+   y sirve como paso de CI o de revisión previa.
+
 ## Inicio rápido
 
 ```powershell

@@ -128,6 +128,22 @@ def cmd_actualizar(args):
     return 0
 
 
+def cmd_panel(args):
+    """Regenera el panel desde el índice y el reporte existentes (sin reindexar)."""
+    ruta = config.DATOS / "reporte.json"
+    if not ruta.is_file():
+        sys.exit("No hay reporte. Ejecuta: grafo actualizar")
+    datos = json.loads(ruta.read_text(encoding="utf-8"))
+    con = indice.abrir(solo_lectura=True)
+    salida = panel.generar(con, datos["hallazgos"], datos["meta"], artifact=args.artifact)
+    if args.copiar:
+        destino = Path(args.copiar)
+        destino.mkdir(parents=True, exist_ok=True)
+        (destino / "index.html").write_bytes(salida.read_bytes())
+        print(f"Copia para compartir: {destino / 'index.html'}")
+    return 0
+
+
 def cmd_verificar(args):
     ruta = config.DATOS / "reporte.json"
     if not ruta.is_file():
@@ -330,6 +346,10 @@ def main():
     a.add_argument("--liberar-bloqueo", action="store_true", help=argparse.SUPPRESS)
     a.set_defaults(fn=cmd_actualizar)
 
+    pn = sub.add_parser("panel", help="regenera el panel interactivo (.grafo/panel.html) sin reindexar")
+    pn.add_argument("--copiar", metavar="CARPETA", help="copia el panel como index.html para compartirlo (intranet, Pages, unidad de red)")
+    pn.add_argument("--artifact", metavar="ARCHIVO", help="escribe además la página lista para publicar como Artifact")
+    pn.set_defaults(fn=cmd_panel)
     v = sub.add_parser("verificar", help="muestra duplicados y errores")
     v.add_argument("--severidad", action="append", choices=["error", "aviso", "info"])
     v.add_argument("--categoria", action="append")
