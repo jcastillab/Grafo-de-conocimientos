@@ -131,6 +131,8 @@ class RagTests(unittest.TestCase):
         self.assertIn("Panel del grafo", panel)
         self.assertIn("normalizar_nombre", panel)
         self.assertNotIn("/*DATOS*/null", panel)
+        self.assertIn("Dependencias", panel)
+        self.assertIn(chr(34) + "calls" + chr(34), panel)
 
 
 if __name__ == "__main__":

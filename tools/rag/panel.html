@@ -31,7 +31,7 @@ th{color:var(--mut);font-weight:600;font-size:12px}
 code,.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
 .hit{padding:8px 0;border-bottom:1px solid var(--bd)}.hit .p{color:var(--mut)}
 mark{background:#ffe08a66;color:inherit}
-canvas{width:100%;height:520px;display:block;background:var(--panel);border:1px solid var(--bd);border-radius:10px}
+canvas{width:100%;height:560px;touch-action:none;display:block;background:var(--panel);border:1px solid var(--bd);border-radius:10px}
 .det{cursor:pointer}.det:hover{background:color-mix(in srgb,var(--ac) 8%,transparent)}
 .sub{color:var(--mut);font-size:12px}.hide{display:none}
 .tree{position:relative;height:460px;background:var(--panel);border:1px solid var(--bd);border-radius:10px;overflow:hidden}
@@ -64,7 +64,7 @@ const CAT={ 'funcion-redefinida':'Función redefinida en el mismo archivo','func
 const cnt=(a,f)=>{const o={};a.forEach(x=>{const k=f(x);o[k]=(o[k]||0)+1});return o};
 const SEV=cnt(D.hallazgos,h=>h.s), CATS=cnt(D.hallazgos,h=>h.c);
 $('#sub').textContent=`${D.meta.base} · ${D.meta.fecha}`;
-const VIEWS={resumen:'Resumen',grafo:'Grafo',mapa:'Mapa de archivos',hallazgos:'Hallazgos',buscar:'Buscar',bd:'Esquemas BD'};
+const VIEWS={resumen:'Resumen',grafo:'Grafo',deps:'Dependencias',mapa:'Mapa de archivos',hallazgos:'Hallazgos',buscar:'Buscar',bd:'Esquemas BD'};
 let cur='resumen';
 $('#nav').innerHTML=Object.entries(VIEWS).map(([k,v])=>`<button data-v="${k}">${v}</button>`).join('');
 $('#nav').onclick=e=>{const v=e.target.dataset.v;if(v)go(v)};
@@ -72,6 +72,39 @@ $('#tema').onclick=()=>{const r=document.documentElement;r.dataset.t=(r.dataset.
 function go(v,arg){cur=v;[...$('#nav').children].forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('#m').innerHTML='';VIEW[v]($('#m'),arg);location.hash=v}
 const sev=s=>`<span class="tag ${s}">${s}</span>`;
 function barras(obj,color){const t=Math.max(1,...Object.values(obj));return Object.entries(obj).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div style="margin:5px 0"><div style="display:flex;justify-content:space-between"><span>${esc(k)}</span><b>${v.toLocaleString()}</b></div><div class="bar"><i style="width:${100*v/t}%;background:${color(k)}"></i></div></div>`).join('')}
+
+function fuerza(cv,nodos,aristas,op){
+  const ctx=cv.getContext('2d'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
+  nodos.forEach((n,i)=>{const a=i*2.4,r=Math.sqrt(i+1)*22;n.x=W/2+Math.cos(a)*r;n.y=H/2+Math.sin(a)*r;n.vx=n.vy=0});
+  let vivo=true,drag=null,pan=null,hover=null,T={k:1,x:0,y:0},it=0,mov=0;
+  const K=Math.max(30,Math.min(110,Math.sqrt(W*H/Math.max(1,nodos.length))*0.9));
+  const css=()=>getComputedStyle(document.body);
+  function tick(){if(!vivo||!cv.isConnected)return;
+    if(it++<260){for(let i=0;i<nodos.length;i++){const a=nodos[i];for(let j=i+1;j<nodos.length;j++){const b=nodos[j];let dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy||1,d=Math.sqrt(d2);if(d>K*4)continue;const f=K*K*0.9/d2;a.vx+=dx/d*f;a.vy+=dy/d*f;b.vx-=dx/d*f;b.vy-=dy/d*f}
+        a.vx+=(W/2-a.x)*0.004;a.vy+=(H/2-a.y)*0.004}
+      for(const [i,j] of aristas){const a=nodos[i],b=nodos[j];let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,f=(d-K)*0.03;a.vx+=dx/d*f;a.vy+=dy/d*f;b.vx-=dx/d*f;b.vy-=dy/d*f}
+      for(const n of nodos){if(n===drag)continue;n.vx*=0.6;n.vy*=0.6;n.x+=Math.max(-12,Math.min(12,n.vx));n.y+=Math.max(-12,Math.min(12,n.vy))}}
+    const c=css();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);ctx.setTransform(dpr*T.k,0,0,dpr*T.k,dpr*T.x,dpr*T.y);
+    const hv=hover?new Set([hover.i,...aristas.flatMap(([a,b])=>a===hover.i?[b]:b===hover.i?[a]:[])]):null;
+    ctx.lineWidth=1/T.k;
+    for(const [i,j] of aristas){const a=nodos[i],b=nodos[j],on=hover&&(hover.i===i||hover.i===j);ctx.strokeStyle=c.getPropertyValue(on?'--ac':'--mut');ctx.globalAlpha=hv?(on?.95:.1):.4;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+      if(op.dir){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d,px=b.x-ux*(b.r+2),py=b.y-uy*(b.r+2);ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px-ux*7-uy*3,py-uy*7+ux*3);ctx.lineTo(px-ux*7+uy*3,py-uy*7-ux*3);ctx.fillStyle=c.getPropertyValue('--mut');ctx.fill()}}
+    ctx.globalAlpha=1;const verTodo=nodos.length<=45;
+    nodos.forEach((n,i)=>{ctx.globalAlpha=hv&&!hv.has(i)?.25:1;ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,7);ctx.fillStyle=n.c;ctx.fill();
+      if(n.k===op.foco||n.sd){ctx.lineWidth=2.5/T.k;ctx.strokeStyle=c.getPropertyValue('--tx');ctx.stroke()}
+      if(verTodo||n.k===op.foco||(hover&&hover.i===i)||(hv&&hv.has(i)&&nodos.length<=120)||n.r>14){ctx.fillStyle=c.getPropertyValue('--tx');ctx.font=`${11/T.k}px system-ui`;ctx.textAlign='center';ctx.fillText(n.label.length>28?n.label.slice(0,27)+'…':n.label,n.x,n.y+n.r+12/T.k)}});
+    ctx.globalAlpha=1;requestAnimationFrame(tick)}
+  tick();
+  const pos=e=>{const b=cv.getBoundingClientRect();return[(e.clientX-b.left-T.x)/T.k,(e.clientY-b.top-T.y)/T.k]};
+  const at=([x,y])=>{let m=null;nodos.forEach((n,i)=>{if(Math.hypot(n.x-x,n.y-y)<=n.r+4)m={n,i}});return m};
+  cv.onpointerdown=e=>{mov=0;const h=at(pos(e));cv.setPointerCapture(e.pointerId);if(h)drag=h.n;else pan=[e.clientX-T.x,e.clientY-T.y]};
+  cv.onpointermove=e=>{mov++;if(drag){[drag.x,drag.y]=pos(e);it=Math.min(it,200)}else if(pan){T.x=e.clientX-pan[0];T.y=e.clientY-pan[1]}else hover=at(pos(e));cv.style.cursor=hover?'pointer':'default'};
+  cv.onpointerup=()=>{if(drag&&mov<4&&op.onc)op.onc(drag);drag=null;pan=null};
+  cv.onpointerleave=()=>{hover=null};
+  cv.onwheel=e=>{e.preventDefault();const b=cv.getBoundingClientRect(),mx=e.clientX-b.left,my=e.clientY-b.top,k=Math.max(.3,Math.min(5,T.k*(e.deltaY<0?1.15:1/1.15)));T.x=mx-(mx-T.x)*k/T.k;T.y=my-(my-T.y)*k/T.k;T.k=k};
+  cv.title='Rueda: zoom · arrastrar fondo: mover · clic en nodo: enfocar';
+  return()=>{vivo=false};
+}
 
 const VIEW={
 resumen(el){
@@ -104,9 +137,9 @@ grafo(el,sel){
      <div>${Object.entries(r.exts).map(([e,c])=>`<span class="tag">${esc(e)} ${c}</span>`).join(' ')}</div>
      <h2 style="margin-top:12px">Relaciones</h2>${rel.length?rel.map(x=>{const o=x.a===S?x.b:x.a;return `<div class="det" data-o="${o}"><b>${esc(repo(o))}</b> <span class="sub">${x.codigo} código · ${x.bd} BD · ${x.pesado} pesados idénticos</span></div>`}).join(''):'<div class="sub">Sin evidencia de archivos compartidos.</div>'}
      <h2 style="margin-top:12px">Hallazgos (${hs.length})</h2><div class="sub">${['error','aviso','info'].map(s=>`${sev(s)} ${hs.filter(h=>h.s===s).length}`).join(' ')}</div>
-     ${hs.slice(0,6).map(h=>`<div class="hit">${sev(h.s)} ${esc(h.t)}</div>`).join('')}<button class="btn" id="vh">Ver en Hallazgos</button>`;
+     ${hs.slice(0,6).map(h=>`<div class="hit">${sev(h.s)} ${esc(h.t)}</div>`).join('')}<button class="btn" id="vh">Ver en Hallazgos</button> ${D.deps[S]?'<button class="btn" id="vd">Dependencias internas</button>':''}`;
     $('#ficha').querySelectorAll('[data-o]').forEach(x=>x.onclick=()=>{S=+x.dataset.o;ficha()});
-    $('#vh').onclick=()=>go('hallazgos',{repo:S});};
+    $('#vh').onclick=()=>go('hallazgos',{repo:S});const vd=$('#vd');if(vd)vd.onclick=()=>go('deps',{repo:S});};
   ficha();
   let activo=true;const step=()=>{if(!activo||!cv.isConnected)return;
     for(const a of N){for(const b of N){if(a===b)continue;let dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy)||1,f=4000/(d*d);a.vx+=dx/d*f;a.vy+=dy/d*f}
@@ -123,6 +156,62 @@ grafo(el,sel){
   const at=([x,y])=>N.find(n=>Math.hypot(n.x-x,n.y-y)<=n.r+4);
   cv.onpointerdown=e=>{const n=at(pos(e));if(n){drag=n;S=n.i;ficha();cv.setPointerCapture(e.pointerId)}};
   cv.onpointermove=e=>{if(drag){[drag.x,drag.y]=pos(e)}};cv.onpointerup=()=>drag=null;
+},
+deps(el,arg){
+  const ids=Object.keys(D.deps).map(Number);
+  if(!ids.length){el.innerHTML='<div class="box">No hay código Python indexado para mostrar dependencias.</div>';return}
+  const st={r:arg&&D.deps[arg.repo]?arg.repo:ids[0],foco:arg&&arg.file!=null?{t:'f',i:arg.file}:null,prof:1,stop:null};
+  const cache={};
+  const ix=r=>cache[r]||(()=>{const d=D.deps[r],n=d.fns.length,out=Array.from({length:n},()=>[]),inn=Array.from({length:n},()=>[]),porF={};
+    d.calls.forEach(([a,b])=>{out[a].push(b);inn[b].push(a)});d.fns.forEach((f,i)=>(porF[f[0]]=porF[f[0]]||[]).push(i));
+    const gf=new Array(d.files.length).fill(0);d.imp.forEach(([a,b])=>{gf[a]++;gf[b]++});
+    return cache[r]={d,out,inn,porF,gf,gn:i=>out[i].length+inn[i].length}})();
+  const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return`hsl(${h} 58% 48%)`};
+  const base=f=>f.split('/').pop(), top=f=>f.includes('/')?f.split('/')[0]:'(raíz)';
+  el.innerHTML=`<div class="row"><select id="dr">${ids.map(i=>`<option value="${i}">${esc(R[i].nombre)}</option>`).join('')}</select>
+   <input type="search" id="dq" placeholder="Buscar función o clase…" style="flex:1;min-width:200px"><select id="dp"><option value="1">1 salto</option><option value="2">2 saltos</option></select><button class="btn" id="dm">Todos los módulos</button></div>
+   <div class="grid" style="grid-template-columns:2fr 1fr"><div><canvas id="cv"></canvas><div class="sub" id="dn"></div></div><div class="box" id="ds" style="max-height:560px;overflow:auto"></div></div>`;
+  $('#dr').value=st.r;
+  const sel=$('#ds');
+  function nodosEnFoco(X){const {d,out,inn,porF,gn}=X;let semilla=[],aviso='';
+    if(st.foco.t==='f'){semilla=(porF[st.foco.i]||[]).filter(i=>gn(i)>0).sort((a,b)=>gn(b)-gn(a));if(semilla.length>40){aviso=` Se muestran las 40 funciones con más relaciones de ${semilla.length} conectadas.`;semilla=semilla.slice(0,40)}}
+    else semilla=[st.foco.i];
+    const S=new Set(semilla);let fr=semilla;
+    for(let k=0;k<st.prof;k++){const nx=[];for(const x of fr)for(const y of [...out[x],...inn[x]])if(!S.has(y)&&S.size<180){S.add(y);nx.push(y)}fr=nx}
+    return{ids:[...S],semilla:new Set(semilla),aviso:aviso+(S.size>=180?' Vista recortada a 180 nodos.':'')}}
+  function dibujar(){
+    if(st.stop)st.stop();const X=ix(st.r),{d}=X;let nodos,aristas,nota,onc;
+    if(!st.foco){
+      const gr=d.files.map((_,i)=>i).filter(i=>X.gf[i]>0).sort((a,b)=>X.gf[b]-X.gf[a]).slice(0,250),m=new Map(gr.map((f,i)=>[f,i]));
+      nodos=gr.map(f=>({k:f,label:base(d.files[f]),r:5+Math.sqrt((X.porF[f]||[]).length)*1.6,c:hue(top(d.files[f]))}));
+      aristas=d.imp.filter(([a,b])=>m.has(a)&&m.has(b)).map(([a,b])=>[m.get(a),m.get(b)]);
+      nota=`${nodos.length} módulos Python con importaciones internas${gr.length===250?' (los 250 más conectados)':''}. Color = carpeta de primer nivel. Haz clic en un módulo para ver sus funciones.`;
+      onc=n=>{st.foco={t:'f',i:n.k};dibujar()};
+    }else{
+      const {ids:ids2,semilla,aviso}=nodosEnFoco(X),m=new Map(ids2.map((f,i)=>[f,i]));
+      nodos=ids2.map(i=>{const f=d.fns[i];return{k:i,label:f[1],r:semilla.has(i)?9:6,c:hue(d.files[f[0]]),sd:semilla.has(i)}});
+      aristas=[];for(const i of ids2)for(const j of X.out[i])if(m.has(j))aristas.push([m.get(i),m.get(j)]);
+      nota=`${nodos.length} funciones, ${aristas.length} llamadas.${aviso} Color = archivo. Flecha: quien llama → llamada. Clic para cambiar el foco.`;
+      onc=n=>{st.foco={t:'n',i:n.k};dibujar()};
+    }
+    $('#dn').textContent=nota;st.stop=fuerza($('#cv'),nodos,aristas,{dir:!!st.foco,foco:st.foco&&st.foco.t==='n'?st.foco.i:null,onc});lateral(X);
+  }
+  function lateral(X){const {d,out,inn,porF}=X,fn=i=>{const f=d.fns[i];return`<div class="det" data-n="${i}"><b>${esc(f[1])}</b> <span class="sub">${esc(base(d.files[f[0]]))}:${f[2]}</span></div>`};
+    if(!st.foco){const tp=d.files.map((_,i)=>i).sort((a,b)=>X.gf[b]-X.gf[a]).slice(0,15);
+      sel.innerHTML=`<h2>${esc(R[st.r].nombre)}</h2><div class="sub">${d.files.length} módulos · ${d.fns.length} funciones y clases · ${d.imp.length} importaciones · ${d.calls.length} llamadas resueltas</div><h2 style="margin-top:12px">Módulos más conectados</h2>${tp.map(f=>`<div class="det" data-f="${f}"><b>${esc(base(d.files[f]))}</b> <span class="sub">${X.gf[f]} importaciones · ${(porF[f]||[]).length} funciones</span></div>`).join('')}`;}
+    else if(st.foco.t==='f'){const f=st.foco.i;sel.innerHTML=`<button class="btn" id="vm">← Módulos</button><h2 style="margin-top:10px">${esc(d.files[f])}</h2><div class="sub">Importa: ${d.imp.filter(e=>e[0]===f).map(e=>esc(base(d.files[e[1]]))).join(', ')||'—'}<br>Lo importan: ${d.imp.filter(e=>e[1]===f).map(e=>esc(base(d.files[e[0]]))).join(', ')||'—'}</div><h2 style="margin-top:12px">Funciones (${(porF[f]||[]).length})</h2>${(porF[f]||[]).map(fn).join('')}`}
+    else{const i=st.foco.i,f=d.fns[i];sel.innerHTML=`<button class="btn" id="vm">← Módulos</button> <button class="btn" data-f="${f[0]}">Ver ${esc(base(d.files[f[0]]))}</button><h2 style="margin-top:10px">${esc(f[1])}</h2><div class="sub mono">${esc(d.files[f[0]])}:${f[2]} · ${f[3]} líneas · ${{f:'función',m:'método',c:'clase'}[f[4]]}</div>
+      <h2 style="margin-top:12px">Llama a (${out[i].length})</h2>${out[i].map(fn).join('')||'<div class="sub">Nada dentro del repo.</div>'}<h2 style="margin-top:12px">La llaman (${inn[i].length})</h2>${inn[i].map(fn).join('')||'<div class="sub">Nadie dentro del repo.</div>'}`}
+    sel.querySelectorAll('[data-n]').forEach(x=>x.onclick=()=>{st.foco={t:'n',i:+x.dataset.n};dibujar()});
+    sel.querySelectorAll('[data-f]').forEach(x=>x.onclick=()=>{st.foco={t:'f',i:+x.dataset.f};dibujar()});
+    const vm=$('#vm');if(vm)vm.onclick=()=>{st.foco=null;dibujar()}}
+  $('#dr').onchange=e=>{st.r=+e.target.value;st.foco=null;dibujar()};
+  $('#dp').onchange=e=>{st.prof=+e.target.value;dibujar()};$('#dm').onclick=()=>{st.foco=null;dibujar()};
+  $('#dq').oninput=e=>{const q=norm(e.target.value);if(q.length<2){lateral(ix(st.r));return}const X=ix(st.r),h=[];
+    for(let i=0;i<X.d.fns.length&&h.length<40;i++)if(norm(X.d.fns[i][1]).includes(q))h.push(i);
+    sel.innerHTML=`<h2>Coincidencias</h2>${h.map(i=>{const f=X.d.fns[i];return`<div class="det" data-n="${i}"><b>${esc(f[1])}</b> <span class="sub">${esc(X.d.files[f[0]])}:${f[2]}</span></div>`}).join('')||'<div class="sub">Sin resultados.</div>'}`;
+    sel.querySelectorAll('[data-n]').forEach(x=>x.onclick=()=>{st.foco={t:'n',i:+x.dataset.n};$('#dq').value='';dibujar()})};
+  dibujar();
 },
 mapa(el){
   el.innerHTML=`<div class="row"><select id="mr"><option value="-1">Todos los repos</option>${R.map((r,i)=>`<option value="${i}">${esc(r.nombre)}</option>`).join('')}</select>

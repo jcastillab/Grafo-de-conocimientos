@@ -12,7 +12,8 @@ un repositorio) y ofrece, con un solo comando:
   y zips redundantes, archivos con errores de sintaxis.
 - **Visualización** `grafo.html` con relaciones solo por evidencia verificable.
 - **Panel interactivo** `.grafo/panel.html` (un solo archivo, sin red): resumen, grafo
-  arrastrable de repos, mapa de archivos, hallazgos filtrables, búsqueda y esquemas de BD.
+  arrastrable de repos, dependencias internas hasta nivel de función (importaciones y
+  llamadas entre funciones Python; clic para enfocar, zoom con la rueda), mapa de archivos, hallazgos filtrables, búsqueda y esquemas de BD.
   Se regenera con `grafo actualizar`.
 
 Solo biblioteca estándar de Python 3.9+ (con SQLite FTS5, incluido en python.org); la búsqueda semántica es un extra opcional.
