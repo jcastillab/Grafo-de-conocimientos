@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+import warnings
 from collections import Counter
 from pathlib import Path
 
@@ -32,7 +33,9 @@ def _dependencias(con, repo, carpeta, tope):
                          "loc": 0, "shim": False, "is_package": archivo.name == "__init__.py", "file": archivo}
     if len(registro) < 2:
         return None
-    aristas = sorted(extract_edges(registro, None, []))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # SyntaxWarning de repos ajenos
+        aristas = sorted(extract_edges(registro, None, []))
     grado = Counter()
     for a, b in aristas:
         grado[a] += 1
