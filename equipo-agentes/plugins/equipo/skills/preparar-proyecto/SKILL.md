@@ -29,7 +29,11 @@ Proyecto: `$ARGUMENTS`. Si no se indicó una ruta inequívoca, pregunta.
    aprobada.
 8. **Grafo opcional.** Solo si se solicita, actualiza el grafo de la carpeta
    base explícitamente elegida, sin incorporar metadatos de otras ubicaciones.
-9. **Versionado.** Revisa el diff y crea commits únicamente si se pidió o está
+9. **Bitácora del grafo opcional.** Solo si se solicita y el plugin `equipo` está
+   instalado, invoca la skill `iniciar-grafo` sobre el proyecto: crea `.claude/grafo/`
+   (queda fuera de git) y agrega al archivo de instrucciones las líneas de
+   `iniciar-grafo/CLAUDE.snippet.md`, salvo que un archivo superior ya las tenga.
+10. **Versionado.** Revisa el diff y crea commits únicamente si se pidió o está
    autorizado por las instrucciones vigentes. Manténlos pequeños y enfocados.
 
 Termina con lo realizado, validaciones ejecutadas y decisiones pendientes.
